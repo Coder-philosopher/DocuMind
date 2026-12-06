@@ -18,6 +18,8 @@ export interface AgenticAnswerInput {
   conversationHistory?: { role: "user" | "assistant"; content: string }[];
   initialCandidates?: number;
   finalTopN?: number;
+  /** Restrict retrieval to the caller's documents. null/undefined = global. */
+  userId?: string | null;
 }
 
 export interface AgenticAnswerOutput extends AnswerResult {
@@ -87,7 +89,7 @@ export async function runAgenticAnswer(
       rerankFallback?: string;
     }> => {
       const startedRetrieve = Date.now();
-      const candidates = await hybridSearch(q, hops);
+      const candidates = await hybridSearch(q, hops, input.userId ?? null);
       latency.retrieve += Date.now() - startedRetrieve;
 
       const startedRerank = Date.now();

@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { resolveRequestContext } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const context = await resolveRequestContext(request);
+    if (!context) {
+      return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+    }
+
     const supabase = createServerSupabase();
     const { data, error } = await supabase
       .from("eval_runs")
@@ -25,6 +31,11 @@ export async function GET() {
 /** Used by the offline Ragas eval script to store its results. */
 export async function POST(request: NextRequest) {
   try {
+    const context = await resolveRequestContext(request);
+    if (!context) {
+      return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+    }
+
     const body = await request.json();
     const faithfulness = Number(body.faithfulness);
     const context_precision = Number(body.context_precision);
@@ -38,7 +49,13 @@ export async function POST(request: NextRequest) {
     const supabase = createServerSupabase();
     const { data, error } = await supabase
       .from("eval_runs")
-      .insert({ faithfulness, context_precision, answer_relevancy, notes })
+      .insert({
+        faithfulness,
+        context_precision,
+        answer_relevancy,
+        notes,
+        user_id: context.userId,
+      })
       .select()
       .single();
     if (error) throw new Error(error.message);

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { SendHorizonal, Sparkles, Bot, User, Loader2, AlertCircle, RotateCcw, X } from "lucide-react";
+import { SendHorizonal, Sparkles, Bot, User, Loader2, AlertCircle, RotateCcw, X, TriangleAlert, Mail } from "lucide-react";
 
 import { Markdown, SourceBadges } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,15 @@ const SUGGESTIONS = [
 ];
 
 const SSE_PREFIX = "data: ";
+const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "";
+
+function notifyQuotaChanged() {
+  try {
+    window.dispatchEvent(new Event("documind:quota-changed"));
+  } catch {
+    /* ignore */
+  }
+}
 
 export function ChatPanel({
   messages,
@@ -169,6 +178,7 @@ export function ChatPanel({
         if (!res.ok || !res.body) {
           const data = await res.json().catch(() => ({}));
           dropPlaceholder();
+          if (data.code === "quota_exceeded") notifyQuotaChanged();
           setError({ message: data.error ?? "Request failed. Please try again.", code: data.code });
           return;
         }
@@ -220,11 +230,13 @@ export function ChatPanel({
               )
             );
             if (payload.conversationId) onConversationChange(payload.conversationId);
+            notifyQuotaChanged();
             return;
           }
           if (payload.type === "error") {
             const sid = streamingIdRef.current;
             streamingIdRef.current = null;
+            if (payload.code === "quota_exceeded") notifyQuotaChanged();
             setError({ message: payload.error ?? "Request failed. Please try again.", code: payload.code });
             if (sid) {
               setMessages((prev) => {
@@ -338,24 +350,55 @@ function ErrorBanner({
   onRetry: () => void;
   onDismiss: () => void;
 }) {
+  const isQuota = error.code === "quota_exceeded";
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       className="mx-auto w-full max-w-3xl px-4"
     >
-      <div className="mt-2 flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3">
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+      <div
+        className={cn(
+          "mt-2 flex items-start gap-3 rounded-xl border px-4 py-3",
+          isQuota
+            ? "border-amber-500/40 bg-amber-500/10"
+            : "border-destructive/40 bg-destructive/10"
+        )}
+      >
+        {isQuota ? (
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        ) : (
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+        )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-destructive">{error.message}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Your question was saved in this conversation. You can try again or rephrase.
+          <p
+            className={cn(
+              "text-sm font-medium",
+              isQuota ? "text-amber-700 dark:text-amber-400" : "text-destructive"
+            )}
+          >
+            {isQuota ? "Usage limit reached" : error.message}
           </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {isQuota
+              ? "Please tell the admin to reset your quota or contact the developer."
+              : "Your question was saved in this conversation. You can try again or rephrase."}
+          </p>
+          {isQuota && CONTACT_EMAIL && (
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-foreground underline underline-offset-4"
+            >
+              <Mail className="h-3.5 w-3.5" /> {CONTACT_EMAIL}
+            </a>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={onRetry} className="gap-1.5">
-            <RotateCcw className="h-3.5 w-3.5" /> Try again
-          </Button>
+          {!isQuota && (
+            <Button variant="ghost" size="sm" onClick={onRetry} className="gap-1.5">
+              <RotateCcw className="h-3.5 w-3.5" /> Try again
+            </Button>
+          )}
           <Button variant="ghost" size="icon" onClick={onDismiss} aria-label="Dismiss error">
             <X className="h-4 w-4" />
           </Button>

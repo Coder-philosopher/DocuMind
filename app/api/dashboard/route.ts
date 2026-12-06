@@ -1,28 +1,46 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { resolveRequestContext } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Aggregated dashboard data: recent query logs, cumulative token cost, and the
- * latest eval run. Renders the /dashboard page.
+ * Aggregated dashboard data for the signed-in user: recent query logs,
+ * cumulative token cost, and the latest eval run. The public, all-user
+ * aggregate lives at /usage and /api/usage.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const context = await resolveRequestContext(request);
+    if (!context) {
+      return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+    }
+
     const supabase = createServerSupabase();
 
+    let logsQuery = supabase
+      .from("query_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    let totalsQuery = supabase
+      .from("query_logs")
+      .select("tokens_in, tokens_out, latency_ms, created_at, query, rerank_fallback")
+      .order("created_at", { ascending: true })
+      .limit(500);
+
+    if (context.userId) {
+      logsQuery = logsQuery.eq("user_id", context.userId);
+      totalsQuery = totalsQuery.eq("user_id", context.userId);
+    } else {
+      logsQuery = logsQuery.is("user_id", null);
+      totalsQuery = totalsQuery.is("user_id", null);
+    }
+
     const [logsRes, totalsRes, evalRes] = await Promise.all([
-      supabase
-        .from("query_logs")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(50),
-      supabase
-        .from("query_logs")
-        .select("tokens_in, tokens_out, latency_ms, created_at, query, rerank_fallback")
-        .order("created_at", { ascending: true })
-        .limit(500),
+      logsQuery,
+      totalsQuery,
       supabase
         .from("eval_runs")
         .select("*")
@@ -66,16 +84,24 @@ export async function GET() {
         totalTokensOut,
         totalQueries: rows.length,
         avgLatencyMs: avgLatency,
-        avgTokensPerQuery: rows.length > 0 ? Math.round((totalTokensIn + totalTokensOut) / rows.length) : 0,
+        avgTokensPerQuery:
+          rows.length > 0
+            ? Math.round((totalTokensIn + totalTokensOut) / rows.length)
+            : 0,
         totalLatencyMs: Object.values(latencyTotals).reduce((a, b) => a + b, 0),
         latencyBreakdown: latencyTotals,
-        avgStageLatency: rows.length > 0
-          ? Object.fromEntries(
-              Object.entries(latencyTotals).map(([k, v]) => [k, Math.round(v / rows.length)])
-            )
-          : {},
+        avgStageLatency:
+          rows.length > 0
+            ? Object.fromEntries(
+                Object.entries(latencyTotals).map(([k, v]) => [
+                  k,
+                  Math.round(v / rows.length),
+                ])
+              )
+            : {},
         rerankFallbackCount: rerankFallbacks,
-        rerankFallbackPct: rows.length > 0 ? Math.round((rerankFallbacks / rows.length) * 100) : 0,
+        rerankFallbackPct:
+          rows.length > 0 ? Math.round((rerankFallbacks / rows.length) * 100) : 0,
       },
       latestEvalRun: evalRes.data ?? null,
     });

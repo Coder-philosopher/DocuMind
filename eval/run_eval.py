@@ -59,6 +59,12 @@ load_dotenv(BASE_DIR / ".env.local")
 load_dotenv()  # fall back to process environment
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or ""
+EVAL_API_KEY = os.getenv("EVAL_API_KEY") or ""
+
+
+def api_headers() -> dict[str, str]:
+    """Trusted service bearer for endpoints that now require authentication."""
+    return {"Authorization": f"Bearer {EVAL_API_KEY}"} if EVAL_API_KEY else {}
 
 
 def get_api_key() -> str:
@@ -71,7 +77,7 @@ def get_api_key() -> str:
 
 def upload_sample_docs(base_url: str) -> None:
     """Upload any sample doc that is missing / not ready. Returns once ready."""
-    res = requests.get(f"{base_url}/api/documents", timeout=30)
+    res = requests.get(f"{base_url}/api/documents", timeout=30, headers=api_headers())
     res.raise_for_status()
     existing = {
         d["filename"]: d["status"]
@@ -88,6 +94,7 @@ def upload_sample_docs(base_url: str) -> None:
                 f"{base_url}/api/upload",
                 files={"file": (file.name, fh, guess_mime(file.name))},
                 timeout=300,
+                headers=api_headers(),
             )
         if resp.status_code != 201:
             print(f"  upload failed for {file.name}: {resp.text}")
@@ -95,7 +102,7 @@ def upload_sample_docs(base_url: str) -> None:
 
     print("  waiting for ingestion to finish ...")
     for _ in range(60):
-        res = requests.get(f"{base_url}/api/documents", timeout=30)
+        res = requests.get(f"{base_url}/api/documents", timeout=30, headers=api_headers())
         docs = res.json().get("documents") or []
         ready = all(d["filename"] in existing or d["status"] == "ready" for d in docs if d["filename"] in {f.name for f in files} | set(existing))
         ready = ready and any(d["filename"] in {f.name for f in files} for d in docs)
@@ -125,6 +132,7 @@ def ask_question(base_url: str, question: str) -> tuple[str, list[str]]:
         f"{base_url}/api/chat",
         json={"message": question},
         timeout=180,
+        headers=api_headers(),
     )
     if resp.status_code != 200:
         return f"[eval error {resp.status_code}]", []
@@ -205,7 +213,7 @@ def store_run(base_url: str, scores: dict) -> None:
         "answer_relevancy": scores.get("answer_relevancy"),
         "notes": "Ragas offline eval against eval/test_set.json (18 Q&A pairs, sample docs)",
     }
-    resp = requests.post(f"{base_url}/api/eval-runs", json=payload, timeout=30)
+    resp = requests.post(f"{base_url}/api/eval-runs", json=payload, timeout=30, headers=api_headers())
     if resp.status_code == 201:
         print("\nEval run stored in eval_runs table: ", resp.json().get("id"))
     else:
@@ -229,6 +237,12 @@ def main() -> None:
     args = parser.parse_args()
 
     get_api_key()
+    if not EVAL_API_KEY:
+        print(
+            "warning: EVAL_API_KEY is not set; authenticated endpoints will return 401. "
+            "Set EVAL_API_KEY to the same value as the app's environment.",
+            file=sys.stderr,
+        )
 
     if not TEST_SET.exists():
         sys.exit(f"test set not found: {TEST_SET}")

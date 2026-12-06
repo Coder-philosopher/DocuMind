@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
-import { Gate } from "@/components/gate";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "DocuMind — Enterprise Agentic RAG",
+  title: "DocuMind — Ask better questions of every document",
   description:
-    "Upload enterprise documents and ask grounded, citation-backed questions with hybrid retrieval and agentic reasoning.",
+    "Upload enterprise documents and ask grounded, citation-backed questions with hybrid retrieval, agentic reasoning and transparent token usage.",
 };
 
 export default function RootLayout({
@@ -25,7 +24,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <Gate>{children}</Gate>
+          {children}
           <Toaster position="top-center" richColors />
         </ThemeProvider>
       </body>

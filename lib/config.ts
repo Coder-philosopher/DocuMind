@@ -12,6 +12,11 @@ export const env = {
   langfusePublicKey: process.env.NEXT_PUBLIC_LANGFUSE_PUBLIC_KEY ?? "",
   langfuseSecretKey: process.env.LANGFUSE_SECRET_KEY ?? "",
   langfuseHost: process.env.NEXT_PUBLIC_LANGFUSE_HOST ?? "https://cloud.langfuse.com",
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "",
+  adminEmails: process.env.ADMIN_EMAILS ?? "",
+  defaultTokenLimit: Number(process.env.DEFAULT_TOKEN_LIMIT ?? 5000) || 5000,
+  evalApiKey: process.env.EVAL_API_KEY ?? "",
 };
 
 export const isServerEnvComplete = (): boolean => {

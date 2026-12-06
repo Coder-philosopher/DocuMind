@@ -108,15 +108,18 @@ export default function DashboardPage() {
       <div className="mx-auto max-w-6xl px-4 py-8">
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <Link href="/">
+            <Link href="/app">
               <Button variant="ghost" size="sm" className="mb-2 -ml-2">
-                <ArrowLeft className="mr-1 h-4 w-4" /> Back to chat
+                <ArrowLeft className="mr-1 h-4 w-4" /> Back to workspace
               </Button>
             </Link>
             <h1 className="text-2xl font-bold tracking-tight">Observability Dashboard</h1>
             <p className="text-sm text-muted-foreground">
-              Query traces, per-stage latency, token cost and Ragas evaluation results.
+              Your query traces, per-stage latency, token cost and Ragas evaluation results.
             </p>
+            <Link href="/usage" className="mt-2 inline-block text-xs text-primary underline-offset-4 hover:underline">
+              View global token usage →
+            </Link>
           </div>
         </div>
 

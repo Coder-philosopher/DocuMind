@@ -12,6 +12,8 @@ export async function ingestDocument(params: {
   filename: string;
   fileType: string;
   buffer: Buffer;
+  /** null for trusted eval/global ingestion, otherwise the owning user. */
+  userId?: string | null;
 }): Promise<{ documentId: string; chunkCount: number }> {
   const supabase = createServerSupabase();
   const trace = await traceEvent({
@@ -26,6 +28,7 @@ export async function ingestDocument(params: {
         filename: params.filename,
         file_type: params.fileType,
         status: "processing",
+        user_id: params.userId ?? null,
       })
       .select()
       .single();

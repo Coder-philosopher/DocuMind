@@ -80,12 +80,13 @@ export async function enrichWithDocumentNames(
  */
 export async function hybridSearch(
   query: string,
-  matchCount = 20
+  matchCount = 20,
+  userId?: string | null
 ): Promise<RetrievalResult[]> {
   const supabase = createServerSupabase();
   const trace = await traceEvent({
     name: "retrieve.hybrid",
-    input: { query, matchCount },
+    input: { query, matchCount, scoped: Boolean(userId) },
     tags: ["retrieve"],
   });
 
@@ -98,10 +99,12 @@ export async function hybridSearch(
         query_embedding: embedding,
         match_count: matchCount,
         min_similarity: minSimilarity,
+        filter_user_id: userId ?? null,
       }),
       supabase.rpc("full_text_search", {
         query_text: query,
         match_count: matchCount,
+        filter_user_id: userId ?? null,
       }),
     ]);
 

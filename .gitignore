@@ -30,6 +30,10 @@ yarn-error.log*
 .env*.local
 .env*.production
 
+# downloaded OAuth / service-account credentials (never commit)
+client_secret_*.json
+*service-account*.json
+
 # dev logs
 dev-server.log
 

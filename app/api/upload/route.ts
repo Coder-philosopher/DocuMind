@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ingestDocument } from "@/lib/ingest";
 import { ALLOWED_FILE_TYPES, MAX_FILE_SIZE_BYTES } from "@/lib/ingest/parse";
+import { resolveRequestContext } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(request: NextRequest) {
   try {
+    const context = await resolveRequestContext(request);
+    if (!context) {
+      return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+    }
+
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
 
@@ -34,6 +40,7 @@ export async function POST(request: NextRequest) {
       filename: file.name,
       fileType: file.type,
       buffer,
+      userId: context.userId,
     });
 
     return NextResponse.json(result, { status: 201 });
